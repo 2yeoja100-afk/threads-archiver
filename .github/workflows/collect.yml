@@ -24,6 +24,6 @@ jobs:
         run: |
           git config user.name "threads-archiver-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/posts.json
+          git add data/posts.json archive.html
           git diff --cached --quiet || git commit -m "archive: $(date -u +%Y-%m-%dT%H:%MZ)"
           git push

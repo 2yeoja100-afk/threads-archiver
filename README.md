@@ -7,6 +7,7 @@ Threads 공식 API의 키워드 검색으로 인기글(TOP)을 주기적으로 �
 config.json            키워드·태그·필터 설정
 collector.py           수집기 (표준 라이브러리만 사용)
 data/posts.json        아카이브 데이터 (자동 누적)
+archive.html           데이터가 들어간 보기용 파일 (자동 생성, 더블클릭으로 열기)
 index.html             아카이브 웹페이지
 refresh_token.py       액세스 토큰 갱신
 .github/workflows/     6시간마다 자동 수집
@@ -27,7 +28,12 @@ refresh_token.py       액세스 토큰 갱신
 1. 이 폴더를 새 GitHub 저장소로 올리기
 2. 저장소 Settings → Secrets and variables → Actions → `THREADS_ACCESS_TOKEN` 에 토큰 저장
 3. Actions 탭 → **Collect Threads** → Run workflow 로 첫 수집 테스트
-4. Settings → Pages → Source를 `main` 브랜치 `/ (root)` 로 설정 → 나오는 주소가 아카이브 페이지
+4. (공개 저장소일 때만) Settings → Pages → Source를 `main` 브랜치 `/ (root)` 로 설정 → 나오는 주소가 아카이브 페이지
+
+## 아카이브 보기 (비공개 저장소)
+
+수집할 때마다 데이터가 들어간 `archive.html` 이 자동으로 갱신됩니다.
+GitHub 저장소에서 `archive.html` 클릭 → 오른쪽 위 **다운로드(⬇) 버튼** → 받은 파일을 더블클릭하면 브라우저에서 열려요.
 
 이후엔 6시간마다 자동으로 모입니다 (`collect.yml` 의 cron으로 주기 변경).
 

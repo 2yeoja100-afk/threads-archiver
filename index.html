@@ -133,8 +133,9 @@ $("tags").addEventListener("click", e => {
 });
 $("list").addEventListener("click", e => { if (e.target.id === "more") { shown += PAGE; render(); } });
 
-fetch("data/posts.json", {cache: "no-store"})
-  .then(r => r.json())
+/*ARCHIVE_DATA*/
+(window.__ARCHIVE__ ? Promise.resolve(window.__ARCHIVE__)
+  : fetch("data/posts.json", {cache: "no-store"}).then(r => r.json()))
   .then(d => {
     posts = d.posts || [];
     $("updated").textContent = d.updated_at ? `마지막 수집: ${fmt(d.updated_at)} · 총 ${posts.length}개` : "아직 수집된 글이 없어요.";

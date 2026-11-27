@@ -93,6 +93,14 @@ def merge(archive: dict, results: list[dict], kw: dict, ts: str) -> int:
     return added
 
 
+def build_html(archive: dict) -> None:
+    """데이터를 넣은 archive.html 생성 — 내려받아 더블클릭만 하면 열림."""
+    template = (ROOT / "index.html").read_text(encoding="utf-8")
+    data = json.dumps(archive, ensure_ascii=False).replace("</", "<\\/")
+    html = template.replace("/*ARCHIVE_DATA*/", f"window.__ARCHIVE__ = {data};", 1)
+    (ROOT / "archive.html").write_text(html, encoding="utf-8")
+
+
 def main() -> int:
     token = os.environ.get("THREADS_ACCESS_TOKEN")
     if not token:
@@ -124,6 +132,7 @@ def main() -> int:
     DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
     DATA_PATH.write_text(json.dumps(archive, ensure_ascii=False, indent=1),
                          encoding="utf-8")
+    build_html(archive)
     print(f"완료: 신규 {total_added}건, 전체 {len(archive['posts'])}건")
     return 1 if failures == len(cfg["keywords"]) else 0
 
