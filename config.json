@@ -1,0 +1,12 @@
+{
+  "_comment": "keywords: 검색할 키워드와 붙일 태그. search_type: TOP(인기글) 또는 RECENT(최신글)",
+  "search_type": "TOP",
+  "per_keyword_limit": 25,
+  "keywords": [
+    { "q": "퇴사", "tags": ["직장"] },
+    { "q": "자취 꿀팁", "tags": ["생활", "꿀팁"] },
+    { "q": "AI", "tags": ["테크"] }
+  ],
+  "exclude_words": ["광고", "협찬"],
+  "min_text_length": 20
+}

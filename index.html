@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스레드 아카이브</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --text: #1b1b1b; --muted: #6b6b6b;
+    --line: #e3e1dc; --accent: #2f5bea; --chip: #eceae5; --chip-on: #1b1b1b; --chip-on-text: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121212; --card: #1c1c1c; --text: #ececec; --muted: #9a9a9a;
+      --line: #2c2c2c; --accent: #7c9bff; --chip: #2a2a2a; --chip-on: #ececec; --chip-on-text: #121212;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  header h1 { font-size: 22px; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .controls { position: sticky; top: 0; background: var(--bg); padding: 16px 0 12px; z-index: 1;
+    border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+  .row { display: flex; gap: 8px; }
+  input[type=search], select { font: inherit; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  input[type=search] { flex: 1; min-width: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { border: 0; background: var(--chip); color: var(--text); border-radius: 999px;
+    padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip[aria-pressed=true] { background: var(--chip-on); color: var(--chip-on-text); }
+  .count { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .post { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px; margin-bottom: 12px; }
+  .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+  .meta b { color: var(--text); }
+  .text { white-space: pre-wrap; word-break: break-word; margin: 8px 0 10px; }
+  .text mark { background: #ffe58a; color: #1b1b1b; border-radius: 3px; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 12px; color: var(--muted); }
+  .tag { background: var(--chip); border-radius: 6px; padding: 1px 8px; color: var(--text); }
+  .foot a { color: var(--accent); margin-left: auto; text-decoration: none; }
+  img.media { max-width: 100%; border-radius: 10px; margin-bottom: 8px; display: block; }
+  .empty { text-align: center; color: var(--muted); padding: 48px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>스레드 아카이브</h1>
+    <p id="updated">불러오는 중…</p>
+  </header>
+
+  <div class="controls">
+    <div class="row">
+      <input type="search" id="q" placeholder="본문·작성자·키워드 검색">
+      <select id="sort" aria-label="정렬">
+        <option value="hot">인기순 (노출 횟수)</option>
+        <option value="rank">최고 순위순</option>
+        <option value="new">최신 작성순</option>
+        <option value="seen">최근 수집순</option>
+      </select>
+    </div>
+    <div class="chips" id="tags"></div>
+    <div class="count" id="count"></div>
+  </div>
+
+  <main id="list"></main>
+</div>
+
+<script>
+const PAGE = 50;
+let posts = [], activeTag = null, shown = PAGE;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = iso => iso ? new Date(iso).toLocaleString("ko-KR", {dateStyle: "medium", timeStyle: "short"}) : "";
+
+function highlight(text, q) {
+  const safe = esc(text);
+  if (!q) return safe;
+  const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  return safe.replace(re, m => `<mark>${m}</mark>`);
+}
+
+function renderTags() {
+  const counts = {};
+  posts.forEach(p => (p.tags || []).forEach(t => counts[t] = (counts[t] || 0) + 1));
+  const names = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  $("tags").innerHTML = [`<button class="chip" data-tag="" aria-pressed="${!activeTag}">전체</button>`]
+    .concat(names.map(t => `<button class="chip" data-tag="${esc(t)}" aria-pressed="${activeTag === t}">#${esc(t)} ${counts[t]}</button>`))
+    .join("");
+}
+
+function render() {
+  const q = $("q").value.trim();
+  const ql = q.toLowerCase();
+  let list = posts.filter(p =>
+    (!activeTag || (p.tags || []).includes(activeTag)) &&
+    (!ql || [p.text, p.username, ...(p.keywords || [])].join(" ").toLowerCase().includes(ql)));
+
+  const by = {
+    hot:  (a, b) => (b.seen_count || 0) - (a.seen_count || 0) || (a.best_rank || 99) - (b.best_rank || 99),
+    rank: (a, b) => (a.best_rank || 99) - (b.best_rank || 99) || (b.seen_count || 0) - (a.seen_count || 0),
+    new:  (a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""),
+    seen: (a, b) => (b.last_seen || "").localeCompare(a.last_seen || ""),
+  }[$("sort").value];
+  list.sort(by);
+
+  $("count").textContent = `${list.length}개의 글`;
+  if (!list.length) { $("list").innerHTML = `<div class="empty">조건에 맞는 글이 없어요.</div>`; return; }
+
+  $("list").innerHTML = list.slice(0, shown).map(p => `
+    <article class="post">
+      <div class="meta"><b>@${esc(p.username)}</b><span>${fmt(p.timestamp)}</span></div>
+      <div class="text">${highlight(p.text, q)}</div>
+      ${p.media_type === "IMAGE" && p.media_url ? `<img class="media" loading="lazy" src="${esc(p.media_url)}" alt="">` : ""}
+      <div class="foot">
+        ${(p.tags || []).map(t => `<span class="tag">#${esc(t)}</span>`).join("")}
+        <span title="인기 검색 결과에 잡힌 횟수">🔥 노출 ${p.seen_count || 0}회</span>
+        <span title="검색 결과 내 가장 높았던 순위">최고 ${p.best_rank ?? "-"}위</span>
+        ${p.permalink ? `<a href="${esc(p.permalink)}" target="_blank" rel="noopener">원문 ↗</a>` : ""}
+      </div>
+    </article>`).join("") +
+    (list.length > shown ? `<button class="chip" id="more" style="width:100%;padding:10px">더 보기 (${list.length - shown}개 남음)</button>` : "");
+}
+
+$("q").addEventListener("input", () => { shown = PAGE; render(); });
+$("sort").addEventListener("change", () => { shown = PAGE; render(); });
+$("tags").addEventListener("click", e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  activeTag = b.dataset.tag || null; shown = PAGE; renderTags(); render();
+});
+$("list").addEventListener("click", e => { if (e.target.id === "more") { shown += PAGE; render(); } });
+
+fetch("data/posts.json", {cache: "no-store"})
+  .then(r => r.json())
+  .then(d => {
+    posts = d.posts || [];
+    $("updated").textContent = d.updated_at ? `마지막 수집: ${fmt(d.updated_at)} · 총 ${posts.length}개` : "아직 수집된 글이 없어요.";
+    renderTags(); render();
+  })
+  .catch(() => { $("updated").textContent = "data/posts.json 을 불러오지 못했어요. 로컬에서는 python -m http.server 로 열어주세요."; });
+</script>
+</body>
+</html>

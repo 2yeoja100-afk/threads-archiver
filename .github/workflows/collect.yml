@@ -1,0 +1,29 @@
+name: Collect Threads
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # 6시간마다
+  workflow_dispatch: {}       # Actions 탭에서 수동 실행
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run collector
+        env:
+          THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+        run: python collector.py
+      - name: Commit archive
+        run: |
+          git config user.name "threads-archiver-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/posts.json
+          git diff --cached --quiet || git commit -m "archive: $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
